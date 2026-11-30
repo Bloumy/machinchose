@@ -8,6 +8,8 @@ Une mini-arcade gacha gratuite : collectionne des héros et emmène-les dans tro
 
 Les étoiles se gagnent en jouant; il n'y a ni achat réel ni compte requis. La progression est sauvegardée localement dans le navigateur.
 
+Chaque push sur `main` relance les tests et publie le jeu. [Suivre les déploiements](https://github.com/Bloumy/machinchose/actions/workflows/deploy-pages.yml).
+
 ## Mini-jeux
 
 - **Comète express** — saute les obstacles avec Espace ou un clic.

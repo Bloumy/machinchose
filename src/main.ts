@@ -104,6 +104,9 @@ function startMode(mode: ModeId) {
     <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="${heroIcons[save.selected]}" alt=""> ${heroById(save.selected).name}</span></div></div><p class="game-tip">Termine une partie pour gagner des etoiles. Chaque tranche de 10 points rapporte 1 etoile.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
   gameHost.hidden = false;
   document.querySelector(".canvas-frame")?.append(gameHost);
+  // Phaser booted while this host was hidden; Safari may not emit a resize when it becomes visible.
+  game.scale.getParentBounds();
+  game.scale.refresh();
   gameScene.begin(mode, save.selected);
 }
 

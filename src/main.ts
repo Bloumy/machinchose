@@ -1,16 +1,32 @@
 import Phaser from "phaser";
-import { heroIcons, modeIcons } from "./game/assets";
+import { heroArts, modeIcons } from "./game/assets";
 import { ArcadeScene } from "./game/ArcadeScene";
-import { HEROES, PULL_COST, heroById, newSave, pullHero, recordScore, type HeroId, type ModeId, type SaveData } from "./game/gameLogic";
+import {
+  HEROES,
+  HERO_LEVEL_CAP,
+  HERO_UPGRADE_COSTS,
+  PULL_COST,
+  heroById,
+  heroLevelProgress,
+  migrateSaveData,
+  newSave,
+  nextHeroUpgradeBenefit,
+  pullHero,
+  recordScore,
+  upgradeHero,
+  type HeroId,
+  type ModeId,
+  type SaveData,
+} from "./game/gameLogic";
 import "./style.css";
 
 const STORAGE_KEY = "petite-comete-save-v1";
 const ui = document.querySelector<HTMLElement>("#app-ui")!;
 const gameHost = document.querySelector<HTMLElement>("#game-host")!;
 const modes: { id: ModeId; name: string; description: string; controls: string }[] = [
-  { id: "runner", name: "Comete express", description: "Saute les obstacles dans cette course sans fin.", controls: "Espace ou touche l'ecran pour sauter" },
-  { id: "catcher", name: "Pluie d'etoiles", description: "Attrape les etoiles et esquive les cailloux.", controls: "Fleches, A / D ou glisse ton doigt pour bouger" },
-  { id: "memory", name: "Memoire cosmique", description: "Retrouve les paires avant la fin du chrono.", controls: "Touche deux cartes pour les retourner" },
+  { id: "runner", name: "Comete express", description: "Enchaine les sauts, esquive les cometes et cueille les etoiles.", controls: "Espace, ↑ ou touche l'ecran pour sauter" },
+  { id: "catcher", name: "Pluie d'etoiles", description: "Attrape les etoiles en serie et esquive les cailloux.", controls: "Fleches / A-D, ou glisse ton doigt pour bouger" },
+  { id: "memory", name: "Memoire cosmique", description: "Retrouve les paires avant la fin du chrono.", controls: "Fleches + Entree/Espace, ou touche les cartes" },
 ];
 
 function loadSave(): SaveData {
@@ -18,23 +34,16 @@ function loadSave(): SaveData {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return newSave();
     const parsed: unknown = JSON.parse(raw);
-    if (!isSaveData(parsed)) return newSave();
-    return parsed;
+    const migrated = migrateSaveData(parsed);
+    if (!migrated) {
+      console.warn("La sauvegarde est invalide; une nouvelle partie est demarree.");
+      return newSave();
+    }
+    return migrated;
   } catch (error) {
     console.warn("La sauvegarde n'a pas pu etre lue; une nouvelle partie est demarree.", error);
     return newSave();
   }
-}
-
-function isSaveData(value: unknown): value is SaveData {
-  if (typeof value !== "object" || value === null) return false;
-  const save = value as Partial<SaveData>;
-  return Number.isFinite(save.stars) &&
-    Array.isArray(save.owned) && save.owned.every((id) => HEROES.some((hero) => hero.id === id)) &&
-    HEROES.some((hero) => hero.id === save.selected) &&
-    Number.isInteger(save.misses) && save.misses! >= 0 &&
-    typeof save.best === "object" && save.best !== null &&
-    ["runner", "catcher", "memory"].every((mode) => Number.isFinite(save.best![mode as ModeId]));
 }
 
 let save = loadSave();
@@ -62,6 +71,11 @@ function renderLobby() {
   activeMode = null;
   gameHost.hidden = true;
   const selected = heroById(save.selected);
+  const progress = save.heroProgress[selected.id];
+  const mastery = heroLevelProgress(progress.xp);
+  const upgradeCost = HERO_UPGRADE_COSTS[progress.rank];
+  const masteryPercent = mastery.maxed ? 100 : Math.round(mastery.xpIntoLevel / mastery.xpToNextLevel * 100);
+  const nextBenefit = upgradeCost === undefined ? "Talent complet : toutes ses forces sont eveillees." : nextHeroUpgradeBenefit(selected.id, progress.rank + 1);
   ui.innerHTML = `
     <header class="topbar">
       <a class="brand" href="#" aria-label="Petite Comete - accueil"><span class="brand-mark">✦</span><span>PETITE<br>COMETE</span></a>
@@ -69,7 +83,7 @@ function renderLobby() {
     </header>
     <section class="hero-banner">
       <div class="hero-copy"><p class="eyebrow">MINI-ARCADE COSMIQUE</p><h1>Un petit jeu,<br><em>une grande aventure.</em></h1>
-      <p class="intro">Collectionne des heros, puis emmene-les dans trois mini-jeux tout doux.</p>
+      <p class="intro">Rencontre cinq heros, fais grandir leurs talents et traverse trois paysages stellaires.</p>
       <a class="scroll-link" href="#arcade">↓ Explorer l'arcade</a></div>
       <div class="orbit-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="planet">✦</div><div class="moon">☾</div><span class="spark spark-a">✧</span><span class="spark spark-b">✦</span><span class="spark spark-c">✧</span></div>
       <div class="banner-note"><span>✦</span> Un univers a toi, sans achats reels</div>
@@ -77,14 +91,30 @@ function renderLobby() {
     <section class="section collection" id="collection">
       <div class="section-heading"><div><p class="eyebrow">TON PETIT COMPAGNON</p><h2>Equipe</h2></div><span class="pill">${save.owned.length} / ${HEROES.length} heros</span></div>
       <div class="featured-hero">
-        <div class="hero-avatar" style="--hero-color:${selected.color};--hero-icon:url('${heroIcons[selected.id]}')"><span class="hero-avatar-art" aria-hidden="true"></span><i></i><b>✦</b></div>
-        <div class="hero-info"><span class="eyebrow">HERO SELECTIONNE</span><h3>${selected.name}</h3><p>${selected.title}</p><small>${selected.perk}</small></div>
-        <label class="select-label" for="hero-select">Changer de heros</label>
-        <select id="hero-select" aria-label="Choisir un heros">${save.owned.map((id) => `<option value="${id}" ${id === save.selected ? "selected" : ""}>${heroById(id).name}</option>`).join("")}</select>
+        <div class="hero-avatar" style="--hero-color:${selected.color}"><img class="hero-portrait" src="${heroArts[selected.id]}" alt="${selected.name}, ${selected.title}"><i></i><b>✦</b></div>
+        <div class="hero-info"><span class="eyebrow">HERO SELECTIONNE</span><h3>${selected.name}</h3><p>${selected.title}</p><small>${selected.perk}</small>
+          <div class="mastery-panel">
+            <div class="mastery-heading"><strong>NIVEAU ${mastery.level} / ${HERO_LEVEL_CAP}</strong><span>RANG DU TALENT ${progress.rank} / ${HERO_UPGRADE_COSTS.length}</span></div>
+            <div class="mastery-track" role="progressbar" aria-label="Experience de ${selected.name}" aria-valuenow="${mastery.xpIntoLevel}" aria-valuemin="0" aria-valuemax="${mastery.xpToNextLevel || 1}"><i style="width:${masteryPercent}%"></i></div>
+            <div class="mastery-foot"><span>${mastery.maxed ? "Maitrise accomplie" : `${mastery.xpIntoLevel} / ${mastery.xpToNextLevel} XP`}</span><span>${upgradeCost === undefined ? "Talent au maximum" : `Prochaine amelioration : ${upgradeCost} ✧`}</span></div>
+            <p class="next-talent">${nextBenefit}</p>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <label class="select-label" for="hero-select">Changer de heros</label>
+          <select id="hero-select" aria-label="Choisir un heros">${save.owned.map((id) => `<option value="${id}" ${id === save.selected ? "selected" : ""}>${heroById(id).name}</option>`).join("")}</select>
+          <button class="upgrade-button" data-action="upgrade" ${upgradeCost === undefined || save.stars < upgradeCost ? "disabled" : ""}>
+            <span>Ameliorer son talent</span><strong>${upgradeCost === undefined ? "RANG MAX" : `✧ ${upgradeCost}`}</strong>
+          </button>
+        </div>
       </div>
-      <div class="summon-card"><div class="summon-copy"><span class="eyebrow">PORTAIL DES ETOILES</span><h3>Un nouvel ami ?</h3><p>Chaque invocation revele un heros. Les doublons rapportent 40 etoiles. 10 tirages sans nouveaute garantissent un heros inedit.</p><span class="rate-note">5 heros a decouvrir · garantie tous les 10 echecs</span></div>
+      <div class="summon-card"><div class="summon-copy"><span class="eyebrow">PORTAIL DES ETOILES</span><h3>Un nouvel ami ?</h3><p>Chaque invocation revele un heros. Les doublons rapportent 40 etoiles. 10 tirages sans nouveaute garantissent un heros inedit. Tes etoiles servent aussi a ameliorer le talent de ton heros actif.</p><span class="rate-note">5 heros a decouvrir · garantie tous les 10 echecs · aucun achat reel</span></div>
         <button class="summon-button" data-action="summon" ${save.stars < PULL_COST ? "disabled" : ""}><span class="summon-spark">✦</span><strong>Invoquer</strong><small>✧ ${PULL_COST} etoiles</small></button></div>
-      <div id="roster" class="roster">${HEROES.map((hero) => `<div class="roster-chip ${save.owned.includes(hero.id) ? "unlocked" : ""}" style="--hero-color:${hero.color};--hero-icon:url('${heroIcons[hero.id]}')"><span>${save.owned.includes(hero.id) ? '<i class="roster-icon" aria-hidden="true"></i>' : "?"}</span><small>${save.owned.includes(hero.id) ? hero.name : "???"}</small></div>`).join("")}</div>
+      <div id="roster" class="roster">${HEROES.map((hero) => {
+        const owned = save.owned.includes(hero.id);
+        const heroLevel = heroLevelProgress(save.heroProgress[hero.id].xp).level;
+        return `<div class="roster-chip ${owned ? "unlocked" : "locked"}" style="--hero-color:${hero.color}"><span>${owned ? `<img src="${heroArts[hero.id]}" alt="">` : "?"}</span><small>${owned ? hero.name : "???"}${owned ? `<b>Niv. ${heroLevel}</b>` : ""}</small></div>`;
+      }).join("")}</div>
     </section>
     <section class="section arcade" id="arcade">
       <div class="section-heading"><div><p class="eyebrow">TROIS FACONS DE JOUER</p><h2>Choisis ton aventure</h2></div><span class="section-aside">Meilleurs scores sauvegardes</span></div>
@@ -101,13 +131,13 @@ function startMode(mode: ModeId) {
   if (!details) return;
   activeMode = mode;
   ui.innerHTML = `<header class="topbar compact"><button class="back-button" data-action="back">← Retour a l'arcade</button><div class="wallet"><span class="wallet-icon">✧</span><strong id="current-stars">${save.stars}</strong><span>etoiles</span></div></header>
-    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="${heroIcons[save.selected]}" alt=""> ${heroById(save.selected).name}</span></div></div><p class="game-tip">Termine une partie pour gagner des etoiles. Chaque tranche de 10 points rapporte 1 etoile.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="${heroArts[save.selected]}" alt=""> ${heroById(save.selected).name}</span></div></div><p class="game-tip">Chaque partie fait progresser ton heros. Les etoiles gagnees servent a ameliorer son talent ou invoquer de nouveaux compagnons.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
   gameHost.hidden = false;
   document.querySelector(".canvas-frame")?.append(gameHost);
   // Phaser booted while this host was hidden; Safari may not emit a resize when it becomes visible.
   game.scale.getParentBounds();
   game.scale.refresh();
-  gameScene.begin(mode, save.selected);
+  gameScene.begin(mode, save.selected, save.heroProgress[save.selected].rank);
 }
 
 ui.addEventListener("click", (event) => {
@@ -129,6 +159,16 @@ ui.addEventListener("click", (event) => {
       showToast(error instanceof Error ? error.message : "Invocation impossible.");
     }
   }
+  if (action === "upgrade") {
+    try {
+      save = upgradeHero(save);
+      persist();
+      renderLobby();
+      showToast(`${heroById(save.selected).name} a ameliore son talent !`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Amelioration impossible.");
+    }
+  }
   const mode = target.closest<HTMLElement>("[data-mode]")?.dataset.mode as ModeId | undefined;
   if (mode) startMode(mode);
 });
@@ -144,10 +184,14 @@ ui.addEventListener("change", (event) => {
 
 gameScene = new ArcadeScene((score) => {
   if (!activeMode) return;
+  const hero = save.selected;
+  const oldLevel = heroLevelProgress(save.heroProgress[hero].xp).level;
   save = recordScore(save, activeMode, score);
   persist();
   const stars = document.querySelector("#current-stars");
   if (stars) stars.textContent = String(save.stars);
+  const newLevel = heroLevelProgress(save.heroProgress[hero].xp).level;
+  if (newLevel > oldLevel) showToast(`${heroById(hero).name} passe au niveau ${newLevel} !`);
 });
 
 const game = new Phaser.Game({

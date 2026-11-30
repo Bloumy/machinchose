@@ -1,5 +1,9 @@
 # Asset licenses
 
+## Original Petite Comète artwork
+
+The five hero portraits and three arcade backdrops in `src/assets/` are original SVG illustrations created for this project. They contain no third-party artwork, fonts, or runtime-hosted resources.
+
 ## Bootstrap Icons
 
 Copyright (c) 2019-2024 The Bootstrap Authors.

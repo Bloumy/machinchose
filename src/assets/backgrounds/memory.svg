@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#2a2148"/>
+      <stop offset=".57" stop-color="#714b77"/>
+      <stop offset="1" stop-color="#d286a0"/>
+    </linearGradient>
+    <linearGradient id="arch" x2="0" y2="1">
+      <stop stop-color="#8f6c91"/>
+      <stop offset="1" stop-color="#403152"/>
+    </linearGradient>
+    <radialGradient id="moon-glow">
+      <stop stop-color="#ffe2c2" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffe2c2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <circle cx="400" cy="157" r="135" fill="url(#moon-glow)"/>
+  <circle cx="400" cy="157" r="58" fill="#ffe8be"/>
+  <path d="M415 106a58 58 0 1 0 40 95 58 58 0 0 1-40-95" fill="#d9a8b7"/>
+  <g fill="#fff2d6">
+    <circle cx="83" cy="81" r="2"/><circle cx="187" cy="132" r="2.5"/><circle cx="281" cy="59" r="2"/>
+    <circle cx="531" cy="68" r="2"/><circle cx="687" cy="139" r="2.5"/><circle cx="746" cy="67" r="2"/>
+    <path d="m151 196 4 10 10 4-10 4-4 10-4-10-10-4 10-4zm496-94 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+  </g>
+  <path d="M0 354V222h70v-55h47v55h62V204h48v150zm573 0V214h57v-46h43v46h59v-69h54v209z" fill="#493552"/>
+  <path d="M13 354V241h88v113m494 0V236h84v118" fill="url(#arch)"/>
+  <path d="M143 354V259q0-104 115-104t115 104v95" fill="none" stroke="#a37992" stroke-width="16"/>
+  <path d="M427 354V259q0-104 115-104t115 104v95" fill="none" stroke="#a37992" stroke-width="16"/>
+  <path d="M159 354V261q0-88 99-88t99 88v93m86 0V261q0-88 99-88t99 88v93" fill="#2f2949" opacity=".52"/>
+  <path d="M0 354h800v96H0z" fill="#30263f"/>
+  <path d="M0 372q158-26 314 0t315 0 171 0" fill="none" stroke="#d59bab" stroke-opacity=".35" stroke-width="2"/>
+  <g fill="#ffd79b" opacity=".9">
+    <circle cx="93" cy="344" r="4"/><circle cx="129" cy="356" r="2"/><circle cx="708" cy="344" r="4"/>
+    <circle cx="671" cy="356" r="2"/><circle cx="399" cy="365" r="3"/>
+  </g>
+  <path d="M344 450v-56q0-31 56-31t56 31v56" fill="#564064" stroke="#b47e9d" stroke-width="3"/>
+  <path d="M376 450v-48q0-20 24-20t24 20v48" fill="#eeb8bd" opacity=".2"/>
+</svg>

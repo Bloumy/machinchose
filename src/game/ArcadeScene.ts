@@ -1,6 +1,6 @@
 import Phaser from "phaser";
-import { gameIcons, heroIcons, memoryIconKeys } from "./assets";
-import { heroById, type HeroId, type ModeId } from "./gameLogic";
+import { backdrops, gameIcons, heroArts, memoryIconKeys } from "./assets";
+import { heroById, heroEffects, type HeroEffects, type HeroId, type ModeId } from "./gameLogic";
 
 const WIDTH = 800;
 const HEIGHT = 450;
@@ -10,6 +10,7 @@ const MUTED = "#b0b3c5";
 
 type FinishHandler = (score: number) => void;
 type MemoryCard = { back: Phaser.GameObjects.Rectangle; face: Phaser.GameObjects.Image; mark: Phaser.GameObjects.Image; value: string; matched: boolean };
+type RunnerObject = { body: Phaser.GameObjects.Image; kind: "obstacle" | "star"; collected?: boolean };
 
 export class ArcadeScene extends Phaser.Scene {
   private readonly onFinish: FinishHandler;
@@ -19,16 +20,24 @@ export class ArcadeScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private player!: Phaser.GameObjects.Image;
   private playerHalo!: Phaser.GameObjects.Arc;
-  private objects: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image)[] = [];
+  private effects!: HeroEffects;
+  private objects: RunnerObject[] = [];
   private falling: { body: Phaser.GameObjects.Image; kind: "star" | "rock"; speed: number }[] = [];
   private cards: MemoryCard[] = [];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private cursorIndex = 0;
+  private jumpsRemaining = 0;
   private running = false;
+  private reduceMotion = false;
   private elapsed = 0;
   private spawnElapsed = 0;
+  private starSpawnElapsed = 0;
   private velocityY = 0;
   private lives = 3;
+  private combo = 0;
+  private comboElapsed = 0;
+  private comboText!: Phaser.GameObjects.Text;
   private matches = 0;
   private firstCard = -1;
   private locked = false;
@@ -40,8 +49,11 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   preload() {
-    for (const [id, url] of Object.entries(heroIcons)) {
-      this.load.svg(`hero-${id}`, url, { width: 64, height: 64 });
+    for (const [id, url] of Object.entries(heroArts)) {
+      this.load.svg(`hero-${id}`, url, { width: 96, height: 96 });
+    }
+    for (const [mode, url] of Object.entries(backdrops)) {
+      this.load.svg(`backdrop-${mode}`, url, { width: WIDTH, height: HEIGHT });
     }
     for (const [id, url] of Object.entries(gameIcons)) {
       this.load.svg(`icon-${id}`, url, { width: 64, height: 64 });
@@ -51,7 +63,8 @@ export class ArcadeScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(INK);
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.keys = this.input.keyboard!.addKeys("SPACE,W,A,S,D") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys("SPACE,ENTER,W,A,S,D") as Record<string, Phaser.Input.Keyboard.Key>;
+    this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.prepareTintableTextures();
     this.game.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
@@ -86,14 +99,19 @@ export class ArcadeScene extends Phaser.Scene {
     this.time.removeAllEvents();
   }
 
-  begin(mode: ModeId, hero: HeroId) {
+  begin(mode: ModeId, hero: HeroId, rank = 0) {
     this.mode = mode;
     this.heroId = hero;
     this.score = 0;
     this.elapsed = 0;
     this.spawnElapsed = 0;
+    this.starSpawnElapsed = 0;
     this.velocityY = 0;
-    this.lives = hero === "bulle" ? 4 : 3;
+    this.effects = heroEffects(hero, rank);
+    this.lives = this.effects.catcherLives;
+    this.combo = 0;
+    this.comboElapsed = 0;
+    this.jumpsRemaining = this.effects.runnerJumps;
     this.matches = 0;
     this.firstCard = -1;
     this.locked = false;
@@ -108,7 +126,7 @@ export class ArcadeScene extends Phaser.Scene {
     this.scoreText = this.add.text(28, 22, "SCORE  0", { fontFamily: "Arial", fontSize: "20px", color: CREAM, fontStyle: "bold" });
     this.timerText = this.add.text(WIDTH - 28, 24, "", { fontFamily: "Arial", fontSize: "16px", color: CREAM, fontStyle: "bold" }).setOrigin(1, 0);
     this.add.text(WIDTH / 2, 24, heroById(hero).name.toUpperCase(), { fontFamily: "Arial", fontSize: "13px", color: heroById(hero).color, fontStyle: "bold" }).setOrigin(0.5, 0);
-    this.cameras.main.fadeIn(420, 17, 21, 34);
+    if (!this.reduceMotion) this.cameras.main.fadeIn(420, 17, 21, 34);
 
     if (mode === "runner") this.setupRunner();
     else if (mode === "catcher") this.setupCatcher();
@@ -116,32 +134,18 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   private paintBackdrop(mode: ModeId) {
-    const palette = mode === "runner"
-      ? { sky: 0x24213d, far: 0x393052, near: 0x51436c, ground: 0x28253d, light: 0xc3a8ff }
-      : mode === "catcher"
-        ? { sky: 0x172b42, far: 0x1e3e55, near: 0x27546a, ground: 0x172d40, light: 0x8be4e6 }
-        : { sky: 0x28213d, far: 0x44304e, near: 0x61405d, ground: 0x30243e, light: 0xf0b6d6 };
-    this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, palette.sky);
-    this.add.ellipse(620, 150, 360, 240, palette.light, 0.055);
-    this.add.circle(647, 143, 57, palette.light, 0.13);
-    this.add.circle(647, 143, 38, palette.light, 0.35);
-
-    for (let i = 0; i < 42; i += 1) {
-      const x = (i * 193 + 37) % WIDTH;
-      const y = (i * 79 + 21) % 300;
-      const star = this.add.image(x, y, this.spriteKey("icon-star")).setDisplaySize(i % 7 === 0 ? 10 : 5, i % 7 === 0 ? 10 : 5).setTint(0xffe6aa).setAlpha(i % 3 === 0 ? 0.8 : 0.4);
-      if (i % 5 === 0) this.tweens.add({ targets: star, alpha: 0.18, duration: 800 + i * 75, yoyo: true, repeat: -1 });
-    }
-
-    this.add.triangle(110, 347, -80, 80, 110, -82, 300, 80, palette.far, 0.8);
-    this.add.triangle(400, 355, -160, 95, 0, -88, 160, 95, palette.far, 0.72);
-    this.add.triangle(700, 350, -150, 85, 0, -72, 150, 85, palette.near, 0.9);
-    this.add.rectangle(WIDTH / 2, 407, WIDTH, 86, palette.ground);
-    this.add.rectangle(WIDTH / 2, 365, WIDTH, 2, palette.light, 0.58);
-    this.add.rectangle(WIDTH / 2, 375, WIDTH, 1, 0xffffff, 0.18);
-    for (let i = 0; i < 24; i += 1) {
-      const x = i * 37;
-      this.add.rectangle(x, 401 + (i % 3) * 13, 17 + (i % 4) * 7, 2, palette.light, 0.12);
+    this.add.image(WIDTH / 2, HEIGHT / 2, `backdrop-${mode}`).setDisplaySize(WIDTH, HEIGHT);
+    const glow = mode === "runner" ? 0xffdca0 : mode === "catcher" ? 0xaaf4ed : 0xffc7db;
+    for (let index = 0; index < 11; index += 1) {
+      const x = (index * 193 + 37) % WIDTH;
+      const y = (index * 79 + 21) % 280;
+      const star = this.add.image(x, y, this.spriteKey("icon-star"))
+        .setDisplaySize(index % 4 === 0 ? 9 : 5, index % 4 === 0 ? 9 : 5)
+        .setTint(glow)
+        .setAlpha(index % 3 === 0 ? 0.7 : 0.35);
+      if (!this.reduceMotion && index % 3 === 0) {
+        this.tweens.add({ targets: star, alpha: 0.16, duration: 1100 + index * 80, yoyo: true, repeat: -1 });
+      }
     }
   }
 
@@ -152,16 +156,23 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   private setupRunner() {
-    this.playerHalo = this.add.circle(115, 350, 26, Number.parseInt(heroById(this.heroId).color.slice(1), 16), 0.3);
-    this.player = this.add.image(115, 350, this.spriteKey(`hero-${this.heroId}`)).setDisplaySize(40, 40).setTint(Number.parseInt(heroById(this.heroId).color.slice(1), 16));
+    this.playerHalo = this.add.circle(115, 350, 31, Number.parseInt(heroById(this.heroId).color.slice(1), 16), 0.27);
+    this.player = this.add.image(115, 350, `hero-${this.heroId}`).setDisplaySize(52, 52);
     this.add.text(28, HEIGHT - 28, "ESPACE / TOUCHE POUR SAUTER", { fontFamily: "Arial", fontSize: "12px", color: MUTED, fontStyle: "bold" });
-    this.add.text(617, HEIGHT - 28, "EVITE LES COMETES", { fontFamily: "Arial", fontSize: "12px", color: MUTED, fontStyle: "bold" });
+    this.add.text(617, HEIGHT - 28, "SAISIS LES ETOILES", { fontFamily: "Arial", fontSize: "12px", color: MUTED, fontStyle: "bold" });
     this.velocityY = 0;
+    this.jumpsRemaining = this.effects.runnerJumps;
     this.spawnElapsed = 700;
+    this.starSpawnElapsed = 1500;
   }
 
   private jump() {
-    if (this.mode === "runner" && this.player.y >= 349) this.velocityY = -540;
+    if (this.mode !== "runner") return;
+    if (this.player.y >= 349) this.jumpsRemaining = this.effects.runnerJumps;
+    if (this.jumpsRemaining > 0) {
+      this.velocityY = -540;
+      this.jumpsRemaining -= 1;
+    }
   }
 
   private updateRunner(dt: number) {
@@ -171,26 +182,41 @@ export class ArcadeScene extends Phaser.Scene {
     if (this.player.y > 350) {
       this.player.y = 350;
       this.velocityY = 0;
+      this.jumpsRemaining = this.effects.runnerJumps;
     }
     this.spawnElapsed += dt;
     if (this.spawnElapsed > 1200) {
       this.spawnElapsed = 0;
       const obstacle = this.add.image(WIDTH + 25, 345, this.spriteKey("icon-gem")).setDisplaySize(33, 40 + Math.random() * 12).setTint(0xff7c79);
-      this.objects.push(obstacle);
+      this.objects.push({ body: obstacle, kind: "obstacle" });
+    }
+    this.starSpawnElapsed += dt;
+    if (this.starSpawnElapsed > 1900) {
+      this.starSpawnElapsed = 0;
+      const y = Phaser.Math.Between(250, 320);
+      const star = this.add.image(WIDTH + 24, y, this.spriteKey("icon-star")).setDisplaySize(23, 23).setTint(0xffe083);
+      this.objects.push({ body: star, kind: "star" });
     }
     const speed = 260 + Math.min(this.elapsed / 35, 300);
     for (const object of this.objects) {
-      object.x -= speed * dt / 1000;
-      if (Phaser.Geom.Intersects.RectangleToRectangle(this.player.getBounds(), object.getBounds())) {
+      object.body.x -= speed * dt / 1000;
+      const caught = object.kind === "star" &&
+        Phaser.Math.Distance.Between(this.player.x, this.player.y, object.body.x, object.body.y) < 34;
+      if (caught) {
+        this.awardScore(this.effects.runnerStarScore);
+        this.popStars(object.body.x, object.body.y);
+        object.collected = true;
+        object.body.destroy();
+      } else if (object.kind === "obstacle" &&
+        Phaser.Geom.Intersects.RectangleToRectangle(this.player.getBounds(), object.body.getBounds())) {
         this.finish();
         return;
       }
     }
     this.objects = this.objects.filter((object) => {
-      if (object.x < -40) {
-        object.destroy();
-        this.score += this.heroId === "pip" ? 15 : 10;
-        this.updateScore();
+      if (object.body.x < -40 || object.collected) {
+        if (object.kind === "obstacle" && object.body.x < -40) this.awardScore(this.effects.runnerObstacleScore);
+        object.body.destroy();
         return false;
       }
       return true;
@@ -200,8 +226,9 @@ export class ArcadeScene extends Phaser.Scene {
   private setupCatcher() {
     this.add.rectangle(WIDTH / 2, 394, WIDTH, 2, 0x8be4e6, 0.52);
     this.playerHalo = this.add.circle(WIDTH / 2, 366, 31, Number.parseInt(heroById(this.heroId).color.slice(1), 16), 0.24);
-    this.player = this.add.image(WIDTH / 2, 363, this.spriteKey("icon-rocket")).setDisplaySize(47, 47).setTint(Number.parseInt(heroById(this.heroId).color.slice(1), 16));
+    this.player = this.add.image(WIDTH / 2, 363, `hero-${this.heroId}`).setDisplaySize(51, 51);
     this.add.text(28, HEIGHT - 24, "GLISSE TON DOIGT POUR BOUGER", { fontFamily: "Arial", fontSize: "12px", color: MUTED, fontStyle: "bold" });
+    this.comboText = this.add.text(WIDTH / 2, 54, "", { fontFamily: "Arial", fontSize: "13px", color: "#ffe38a", fontStyle: "bold" }).setOrigin(0.5, 0);
     this.timerText.setText(`VIES  ${"♥ ".repeat(this.lives)}`);
   }
 
@@ -209,6 +236,11 @@ export class ArcadeScene extends Phaser.Scene {
     const left = this.cursors.left.isDown || this.keys.A.isDown;
     const right = this.cursors.right.isDown || this.keys.D.isDown;
     this.player.x = Phaser.Math.Clamp(this.player.x + ((right ? 1 : 0) - (left ? 1 : 0)) * 360 * dt / 1000, 35, WIDTH - 35);
+    this.comboElapsed += dt;
+    if (this.comboElapsed > this.effects.catcherComboWindowMs && this.combo > 0) {
+      this.combo = 0;
+      this.comboText.setText("");
+    }
     this.spawnElapsed += dt;
     if (this.spawnElapsed > 520) {
       this.spawnElapsed = 0;
@@ -219,17 +251,27 @@ export class ArcadeScene extends Phaser.Scene {
         : this.add.image(x, -25, this.spriteKey("icon-gem")).setDisplaySize(30, 34).setTint(0xff777f);
       this.falling.push({ body, kind: isStar ? "star" : "rock", speed: Phaser.Math.Between(160, 260) });
     }
-    const radius = this.heroId === "moss" ? 53 : 36;
     this.falling = this.falling.filter((item) => {
-      item.body.y += item.speed * dt / 1000;
-      if (Phaser.Math.Distance.Between(item.body.x, item.body.y, this.player.x, this.player.y) < radius) {
-        if (item.kind === "star") {
-          this.score += 10;
-          this.popStars(item.body.x, item.body.y);
-        }
-        else this.lives -= 1;
+      if (!this.running) {
         item.body.destroy();
-        this.updateScore();
+        return false;
+      }
+      item.body.y += item.speed * dt / 1000;
+      const catchRadius = item.kind === "star" ? this.effects.catcherMagnetRadius : 36;
+      if (Phaser.Math.Distance.Between(item.body.x, item.body.y, this.player.x, this.player.y) < catchRadius) {
+        if (item.kind === "star") {
+          this.combo = this.comboElapsed <= this.effects.catcherComboWindowMs ? this.combo + 1 : 1;
+          this.comboElapsed = 0;
+          const comboBonus = Math.min(Math.max(0, this.combo - 1), 5) * 2;
+          this.awardScore(10 + comboBonus);
+          this.comboText.setText(this.combo > 1 ? `SERIE  x${this.combo}` : "");
+          this.popStars(item.body.x, item.body.y);
+        } else {
+          this.lives -= 1;
+          this.combo = 0;
+          this.comboText.setText("");
+        }
+        item.body.destroy();
         this.timerText.setText(`VIES  ${"♥ ".repeat(Math.max(0, this.lives))}`);
         if (this.lives <= 0) this.finish();
         return false;
@@ -250,8 +292,8 @@ export class ArcadeScene extends Phaser.Scene {
     const rowGap = 12;
     const startX = (WIDTH - (width * 4 + gap * 3)) / 2;
     const startY = 64;
-    this.add.text(WIDTH / 2, HEIGHT - 18, "RETROUVE LES 8 PAIRES AVANT LA FIN DU TEMPS", { fontFamily: "Arial", fontSize: "11px", color: MUTED, fontStyle: "bold" }).setOrigin(0.5);
-    this.timerText.setText("TEMPS  45");
+    this.add.text(WIDTH / 2, HEIGHT - 18, "FLECHES POUR BOUGER · ENTREE / ESPACE POUR RETOURNER", { fontFamily: "Arial", fontSize: "10px", color: MUTED, fontStyle: "bold" }).setOrigin(0.5);
+    this.timerText.setText(`TEMPS  ${this.effects.memorySeconds}`);
     this.cards = deck.map((value, index) => {
       const col = index % 4;
       const row = Math.floor(index / 4);
@@ -260,19 +302,29 @@ export class ArcadeScene extends Phaser.Scene {
       const back = this.add.rectangle(x + width / 2, y + height / 2, width, height, 0x39314f).setStrokeStyle(2, 0x9981c7, 0.8).setInteractive({ useHandCursor: true });
       const mark = this.add.image(x + width / 2, y + height / 2, this.spriteKey("icon-stars")).setDisplaySize(23, 23).setTint(0xc8b6ff).setAlpha(0.8);
       const face = this.add.image(x + width / 2, y + height / 2, this.spriteKey(`icon-${value}`)).setDisplaySize(32, 32).setTint(0xffe6aa).setVisible(false);
-      this.tweens.add({ targets: back, alpha: { from: 0.75, to: 1 }, duration: 1000 + (index % 4) * 180, yoyo: true, repeat: -1 });
-      back.on("pointerdown", () => this.flipCard(index));
+      if (!this.reduceMotion) {
+        this.tweens.add({ targets: back, alpha: { from: 0.82, to: 1 }, duration: 1200 + (index % 4) * 180, yoyo: true, repeat: -1 });
+      }
+      back.on("pointerdown", () => {
+        this.cursorIndex = index;
+        this.updateMemoryCursor();
+        this.flipCard(index);
+      });
       return { back, face, mark, value, matched: false };
     });
+    this.cursorIndex = 0;
+    this.updateMemoryCursor();
   }
 
   private flipCard(index: number) {
     const card = this.cards[index];
-    if (!this.running || this.locked || card.matched || index === this.firstCard) return;
+    if (!this.running || this.locked || !card || card.matched || index === this.firstCard) return;
     card.back.setFillStyle(0x7569a6);
     card.mark.setVisible(false);
     card.face.setVisible(true);
-    this.tweens.add({ targets: card.face, scale: { from: 0.65, to: 1 }, duration: 160, ease: "Back.Out" });
+    if (!this.reduceMotion) {
+      this.tweens.add({ targets: card.face, scale: { from: 0.65, to: 1 }, duration: 160, ease: "Back.Out" });
+    }
     if (this.firstCard === -1) {
       this.firstCard = index;
       return;
@@ -284,13 +336,11 @@ export class ArcadeScene extends Phaser.Scene {
       first.back.setFillStyle(0x37534f);
       card.back.setFillStyle(0x37534f);
       this.matches += 1;
-      this.score += this.heroId === "pixel" ? 30 : 20;
-      this.updateScore();
+      this.awardScore(this.effects.memoryMatchScore);
       this.popStars(card.back.x, card.back.y);
       this.firstCard = -1;
       if (this.matches === 8) {
-        this.score += 100;
-        this.updateScore();
+        this.awardScore(100);
         this.finish();
       }
       return;
@@ -309,9 +359,36 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   private updateMemory() {
-    const seconds = Math.max(0, 45 - Math.floor(this.elapsed / 1000));
+    const left = Phaser.Input.Keyboard.JustDown(this.cursors.left) || Phaser.Input.Keyboard.JustDown(this.keys.A);
+    const right = Phaser.Input.Keyboard.JustDown(this.cursors.right) || Phaser.Input.Keyboard.JustDown(this.keys.D);
+    const up = Phaser.Input.Keyboard.JustDown(this.cursors.up) || Phaser.Input.Keyboard.JustDown(this.keys.W);
+    const down = Phaser.Input.Keyboard.JustDown(this.cursors.down) || Phaser.Input.Keyboard.JustDown(this.keys.S);
+    if (left || right || up || down) {
+      const col = this.cursorIndex % 4;
+      const row = Math.floor(this.cursorIndex / 4);
+      const nextCol = Phaser.Math.Clamp(col + (right ? 1 : 0) - (left ? 1 : 0), 0, 3);
+      const nextRow = Phaser.Math.Clamp(row + (down ? 1 : 0) - (up ? 1 : 0), 0, 3);
+      this.cursorIndex = nextRow * 4 + nextCol;
+      this.updateMemoryCursor();
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE) || Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) {
+      this.flipCard(this.cursorIndex);
+    }
+    const seconds = Math.max(0, this.effects.memorySeconds - Math.floor(this.elapsed / 1000));
     this.timerText.setText(`TEMPS  ${seconds}`);
     if (seconds === 0) this.finish();
+  }
+
+  private updateMemoryCursor() {
+    this.cards.forEach((card, index) => {
+      const selected = index === this.cursorIndex;
+      card.back.setStrokeStyle(selected ? 3 : 2, selected ? 0xffe6a3 : 0x9981c7, selected ? 1 : 0.8);
+    });
+  }
+
+  private awardScore(amount: number) {
+    this.score += Math.max(0, Math.round(amount * this.effects.scoreMultiplier));
+    this.updateScore();
   }
 
   private updateScore() {
@@ -322,17 +399,22 @@ export class ArcadeScene extends Phaser.Scene {
     if (!this.running) return;
     this.running = false;
     this.onFinish(this.score);
-    this.cameras.main.shake(170, 0.004);
+    if (!this.reduceMotion) this.cameras.main.shake(170, 0.004);
     const veil = this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, 0x111522, 0.9).setAlpha(0);
     const badge = this.add.circle(WIDTH / 2, HEIGHT / 2 - 55, 37, 0x544574).setStrokeStyle(1, 0xd5c2ff).setAlpha(0);
     const reward = this.add.image(WIDTH / 2, HEIGHT / 2 - 55, this.spriteKey("icon-stars")).setDisplaySize(33, 33).setTint(0xffdf8e).setAlpha(0);
     const title = this.add.text(WIDTH / 2, HEIGHT / 2 + 4, "Bien joue !", { fontFamily: "Arial", fontSize: "36px", color: CREAM, fontStyle: "bold" }).setOrigin(0.5).setAlpha(0);
-    const score = this.add.text(WIDTH / 2, HEIGHT / 2 + 47, `${this.score} points  •  des etoiles pour ta prochaine invocation`, { fontFamily: "Arial", fontSize: "15px", color: MUTED }).setOrigin(0.5).setAlpha(0);
-    this.tweens.add({ targets: [veil, badge, reward, title, score], alpha: 1, duration: 360, ease: "Cubic.Out" });
-    this.tweens.add({ targets: [badge, reward], y: "-=7", duration: 900, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    const score = this.add.text(WIDTH / 2, HEIGHT / 2 + 47, `${this.score} points · reviens a l'arcade pour ameliorer ton heros`, { fontFamily: "Arial", fontSize: "15px", color: MUTED }).setOrigin(0.5).setAlpha(0);
+    if (this.reduceMotion) {
+      [veil, badge, reward, title, score].forEach((item) => item.setAlpha(1));
+    } else {
+      this.tweens.add({ targets: [veil, badge, reward, title, score], alpha: 1, duration: 360, ease: "Cubic.Out" });
+      this.tweens.add({ targets: [badge, reward], y: "-=7", duration: 900, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    }
   }
 
   private popStars(x: number, y: number) {
+    if (this.reduceMotion) return;
     for (let index = 0; index < 5; index += 1) {
       const star = this.add.image(x, y, this.spriteKey("icon-star")).setDisplaySize(9, 9).setTint(0xffe493);
       this.tweens.add({
@@ -352,10 +434,7 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   private prepareTintableTextures() {
-    const keys = [
-      ...Object.keys(heroIcons).map((id) => `hero-${id}`),
-      ...Object.keys(gameIcons).map((id) => `icon-${id}`),
-    ];
+    const keys = Object.keys(gameIcons).map((id) => `icon-${id}`);
     for (const key of keys) {
       const source = this.textures.get(key).getSourceImage();
       if (!(source instanceof HTMLImageElement) && !(source instanceof HTMLCanvasElement)) {

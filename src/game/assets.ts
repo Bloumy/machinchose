@@ -33,12 +33,14 @@ export const backdrops: Record<ModeId, string> = {
   runner: backdropRunner,
   catcher: backdropCatcher,
   memory: backdropMemory,
+  adventure: backdropRunner,
 };
 
 export const modeIcons: Record<ModeId, string> = {
   runner: iconRunner,
   catcher: iconCatcher,
   memory: iconMemory,
+  adventure: iconSun,
 };
 
 export const gameIcons = {

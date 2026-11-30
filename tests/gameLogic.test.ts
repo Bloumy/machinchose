@@ -69,8 +69,17 @@ describe("gacha progression", () => {
     expect(migrated?.owned).toEqual(["luna", "pip"]);
     expect(migrated?.selected).toBe("pip");
     expect(migrated?.best.runner).toBe(75);
+    expect(migrated?.best.adventure).toBe(0);
     expect(migrated?.heroProgress.pip).toEqual({ xp: 0, rank: 0 });
     expect(migrateSaveData({ ...oldSave, stars: -1 })).toBeUndefined();
+  });
+
+  it("preserves adventure records in newer saves", () => {
+    const save = newSave();
+    const scored = recordScore(save, "adventure", 245);
+
+    expect(scored.best.adventure).toBe(245);
+    expect(migrateSaveData({ ...scored, best: { ...scored.best } })?.best.adventure).toBe(245);
   });
 
   it("earns mastery XP for the selected hero and respects the level cap", () => {

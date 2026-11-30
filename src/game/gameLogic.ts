@@ -13,7 +13,7 @@ export const HEROES = [
 ] as const;
 
 export type HeroId = (typeof HEROES)[number]["id"];
-export type ModeId = "runner" | "catcher" | "memory";
+export type ModeId = "runner" | "catcher" | "memory" | "adventure";
 
 export interface HeroProgress {
   xp: number;
@@ -69,16 +69,12 @@ export const newSave = (): SaveData => ({
   owned: ["luna"],
   selected: "luna",
   misses: 0,
-  best: { runner: 0, catcher: 0, memory: 0 },
+  best: { runner: 0, catcher: 0, memory: 0, adventure: 0 },
   heroProgress: emptyHeroProgress(),
 });
 
 function isHeroId(value: unknown): value is HeroId {
   return HEROES.some((hero) => hero.id === value);
-}
-
-function isModeId(value: string): value is ModeId {
-  return value === "runner" || value === "catcher" || value === "memory";
 }
 
 export function migrateSaveData(value: unknown): SaveData | undefined {
@@ -90,9 +86,10 @@ export function migrateSaveData(value: unknown): SaveData | undefined {
   if (typeof data.best !== "object" || data.best === null) return undefined;
 
   const bestData = data.best as Record<string, unknown>;
-  if (!["runner", "catcher", "memory"].every((mode) => isModeId(mode) && Number.isFinite(bestData[mode]))) {
+  if (!["runner", "catcher", "memory"].every((mode) => Number.isFinite(bestData[mode]))) {
     return undefined;
   }
+  if (bestData.adventure !== undefined && !Number.isFinite(bestData.adventure)) return undefined;
 
   const owned = [...new Set(data.owned.filter(isHeroId))];
   if (owned.length === 0) return undefined;
@@ -117,8 +114,9 @@ export function migrateSaveData(value: unknown): SaveData | undefined {
     }
   }
 
-  const best = { runner: 0, catcher: 0, memory: 0 };
-  for (const mode of ["runner", "catcher", "memory"] as const) {
+  const best: Record<ModeId, number> = { runner: 0, catcher: 0, memory: 0, adventure: 0 };
+  for (const mode of ["runner", "catcher", "memory", "adventure"] as const) {
+    if (bestData[mode] === undefined) continue;
     best[mode] = Math.max(0, Math.floor(bestData[mode] as number));
   }
 

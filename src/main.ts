@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { heroArts, modeIcons } from "./game/assets";
+import { AdventureGame } from "./game/AdventureGame";
 import { ArcadeScene } from "./game/ArcadeScene";
 import {
   HEROES,
@@ -27,6 +28,7 @@ const modes: { id: ModeId; name: string; description: string; controls: string }
   { id: "runner", name: "Comete express", description: "Enchaine les sauts, esquive les cometes et cueille les etoiles.", controls: "Espace, ↑ ou touche l'ecran pour sauter" },
   { id: "catcher", name: "Pluie d'etoiles", description: "Attrape les etoiles en serie et esquive les cailloux.", controls: "Fleches / A-D, ou glisse ton doigt pour bouger" },
   { id: "memory", name: "Memoire cosmique", description: "Retrouve les paires avant la fin du chrono.", controls: "Fleches + Entree/Espace, ou touche les cartes" },
+  { id: "adventure", name: "Les sentiers stellaires", description: "Explore un monde en 3D qui se renouvelle, rencontre des monstres et combats-les au tour par tour.", controls: "ZQSD / fleches ou boutons tactiles · 1 attaque, 2 sort, 3 potion" },
 ];
 
 function loadSave(): SaveData {
@@ -49,6 +51,7 @@ function loadSave(): SaveData {
 let save = loadSave();
 let activeMode: ModeId | null = null;
 let gameScene: ArcadeScene;
+let adventureGame: AdventureGame | null = null;
 
 function persist() {
   try {
@@ -117,7 +120,7 @@ function renderLobby() {
       }).join("")}</div>
     </section>
     <section class="section arcade" id="arcade">
-      <div class="section-heading"><div><p class="eyebrow">TROIS FACONS DE JOUER</p><h2>Choisis ton aventure</h2></div><span class="section-aside">Meilleurs scores sauvegardes</span></div>
+      <div class="section-heading"><div><p class="eyebrow">QUATRE FACONS DE JOUER</p><h2>Choisis ton aventure</h2></div><span class="section-aside">Meilleurs scores sauvegardes</span></div>
       <div class="mode-grid">${modes.map((mode, index) => `<article class="mode-card mode-${mode.id}"><div class="mode-art art-${mode.id}" aria-hidden="true"><span class="mode-art-icon" style="--mode-icon:url('${modeIcons[mode.id]}')"></span><i class="art-spark art-spark-one">✦</i><i class="art-spark art-spark-two">✧</i><b class="art-planet"></b><span class="art-horizon"></span></div><div class="mode-body"><span class="mode-index">0${index + 1} / MINI-JEU</span><h3>${mode.name}</h3><p>${mode.description}</p><div class="mode-footer"><span>Record <strong>${save.best[mode.id]}</strong></span><button data-mode="${mode.id}" class="play-button">Jouer <span>↗</span></button></div></div></article>`).join("")}</div>
     </section>
     <footer><span>✦ Petite Comete</span><span>Une arcade miniature pour les grandes pauses.</span></footer>
@@ -130,14 +133,27 @@ function startMode(mode: ModeId) {
   const details = modes.find((item) => item.id === mode);
   if (!details) return;
   activeMode = mode;
+  const isAdventure = mode === "adventure";
   ui.innerHTML = `<header class="topbar compact"><button class="back-button" data-action="back">← Retour a l'arcade</button><div class="wallet"><span class="wallet-icon">✧</span><strong id="current-stars">${save.stars}</strong><span>etoiles</span></div></header>
-    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="${heroArts[save.selected]}" alt=""> ${heroById(save.selected).name}</span></div></div><p class="game-tip">Chaque partie fait progresser ton heros. Les etoiles gagnees servent a ameliorer son talent ou invoquer de nouveaux compagnons.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
-  gameHost.hidden = false;
-  document.querySelector(".canvas-frame")?.append(gameHost);
-  // Phaser booted while this host was hidden; Safari may not emit a resize when it becomes visible.
-  game.scale.getParentBounds();
-  game.scale.refresh();
-  gameScene.begin(mode, save.selected, save.heroProgress[save.selected].rank);
+    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">${isAdventure ? "AVENTURE RPG EN 3D" : `MINI-JEU · ${heroById(save.selected).name.toUpperCase()}`}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame">${isAdventure ? '<div class="adventure-host" id="adventure-host"></div>' : '<div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="' + heroArts[save.selected] + '" alt=""> ' + heroById(save.selected).name + '</span></div>'}</div><p class="game-tip">${isAdventure ? "Avance pour découvrir de nouveaux paysages. Les rencontres sont générées par la graine de cette aventure ; combats, sorts et potions fonctionnent au tour par tour." : "Chaque partie fait progresser ton heros. Les etoiles gagnees servent a ameliorer son talent ou invoquer de nouveaux compagnons."}</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+  gameHost.hidden = isAdventure;
+  if (isAdventure) {
+    const host = document.querySelector<HTMLElement>("#adventure-host");
+    if (!host) throw new Error("Impossible de préparer le monde de l'aventure.");
+    adventureGame = new AdventureGame(host, save.selected, save.heroProgress[save.selected].rank, (score) => {
+      recordGameScore("adventure", score);
+    });
+  } else {
+    document.querySelector(".canvas-frame")?.append(gameHost);
+    // Phaser booted while this host was hidden; Safari may not emit a resize when it becomes visible.
+    game.scale.getParentBounds();
+    game.scale.refresh();
+    gameScene.begin(mode, save.selected, save.heroProgress[save.selected].rank);
+  }
+  window.scrollTo({
+    top: 0,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
 }
 
 ui.addEventListener("click", (event) => {
@@ -145,6 +161,8 @@ ui.addEventListener("click", (event) => {
   const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
   if (action === "back") {
     gameScene.leave();
+    adventureGame?.destroy();
+    adventureGame = null;
     renderLobby();
     document.querySelector("#arcade")?.scrollIntoView({ behavior: "smooth" });
   }
@@ -182,16 +200,20 @@ ui.addEventListener("change", (event) => {
   }
 });
 
-gameScene = new ArcadeScene((score) => {
-  if (!activeMode) return;
+function recordGameScore(mode: ModeId, score: number) {
   const hero = save.selected;
   const oldLevel = heroLevelProgress(save.heroProgress[hero].xp).level;
-  save = recordScore(save, activeMode, score);
+  save = recordScore(save, mode, score);
   persist();
   const stars = document.querySelector("#current-stars");
   if (stars) stars.textContent = String(save.stars);
   const newLevel = heroLevelProgress(save.heroProgress[hero].xp).level;
   if (newLevel > oldLevel) showToast(`${heroById(hero).name} passe au niveau ${newLevel} !`);
+}
+
+gameScene = new ArcadeScene((score) => {
+  if (!activeMode) return;
+  recordGameScore(activeMode, score);
 });
 
 const game = new Phaser.Game({

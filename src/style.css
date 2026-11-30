@@ -119,8 +119,14 @@ body {
 .roster-icon, .mode-art-icon {
   display: block;
   background: var(--hero-color, #f7f1df);
+}
+.roster-icon {
   -webkit-mask: var(--hero-icon) center / contain no-repeat;
   mask: var(--hero-icon) center / contain no-repeat;
+}
+.mode-art-icon {
+  -webkit-mask: var(--mode-icon) center / contain no-repeat;
+  mask: var(--mode-icon) center / contain no-repeat;
 }
 .hero-actions {
   display: grid;
@@ -335,5 +341,372 @@ body {
   .art-spark-one, .art-spark-two, .game-screen, .game-screen .game-heading,
   .screen-arrival .hero-copy, .screen-arrival .featured-hero, .screen-arrival .summon-card, .screen-arrival .mode-card {
     animation: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .section {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .section-heading {
+    align-items: start;
+  }
+
+  .section-heading h2 {
+    font-size: 27px;
+  }
+
+  .section-aside {
+    max-width: 118px;
+    text-align: right;
+    line-height: 1.5;
+  }
+
+  .mastery-heading,
+  .mastery-foot {
+    flex-wrap: wrap;
+  }
+
+  .mode-card {
+    display: block;
+  }
+
+  .mode-art {
+    height: 108px;
+    min-height: 0;
+  }
+
+  .mode-body {
+    padding: 16px 17px;
+  }
+
+  .mode-body h3 {
+    font-size: 19px;
+  }
+
+  .mode-body p {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .mode-footer {
+    margin-top: 13px;
+    padding-top: 13px;
+    font-size: 11px;
+  }
+
+  .play-button,
+  .upgrade-button,
+  .summon-button,
+  .hero-actions select,
+  .back-button {
+    min-height: 48px;
+  }
+
+  .summon-button {
+    height: 64px;
+  }
+
+  .back-button {
+    padding-inline: 8px;
+  }
+
+  .game-screen {
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+
+  .control-pill {
+    width: 100%;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mode-card:hover,
+  .roster-chip:hover,
+  .play-button:hover,
+  .upgrade-button:hover:not(:disabled),
+  .summon-button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+.adventure-host {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(360px, 67vh, 590px);
+  overflow: hidden;
+  background: #151c35;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.adventure-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.adventure-hud {
+  position: absolute;
+  z-index: 1;
+  inset: 15px 16px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  pointer-events: none;
+  color: #f7f1df;
+  text-shadow: 0 2px 8px #111522;
+}
+
+.adventure-hud > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.adventure-hud strong,
+.adventure-hud span,
+.adventure-enemy-status {
+  font: 600 11px "DM Mono", ui-monospace, monospace;
+  letter-spacing: .04em;
+}
+
+.adventure-hud > div:first-child span {
+  color: #d3c4ff;
+}
+
+.adventure-vitals {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid #ffffff25;
+  border-radius: 12px;
+  background: #111522c9;
+}
+
+.adventure-bar {
+  width: 92px;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid #ffffff3d;
+  border-radius: 99px;
+  background: #332533;
+}
+
+.adventure-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0797b, #ffcb88);
+  transition: width .2s ease;
+}
+
+.adventure-vitals #adventure-mp-label {
+  color: #c6b6ff;
+}
+
+.adventure-notice {
+  position: absolute;
+  z-index: 1;
+  top: 62px;
+  left: 50%;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 9px 14px;
+  border: 1px solid #ffffff20;
+  border-radius: 999px;
+  color: #f7f1df;
+  background: #111522b8;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  text-shadow: 0 1px 5px #111522;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.adventure-controls {
+  position: absolute;
+  z-index: 2;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 16px;
+  display: grid;
+  grid-template: repeat(2, 50px) / repeat(3, 50px);
+  gap: 5px;
+  transition: opacity .16s ease;
+}
+
+.adventure-controls button,
+.adventure-battle-actions button,
+.adventure-result button {
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid #e4d7ff70;
+  border-radius: 14px;
+  color: #f7f1df;
+  background: #211f38e8;
+  box-shadow: 0 5px 16px #0005;
+  touch-action: none;
+}
+
+.adventure-controls button:active,
+.adventure-battle-actions button:active {
+  background: #574878;
+}
+
+.adventure-controls button:nth-child(1) { grid-area: 1 / 2; }
+.adventure-controls button:nth-child(2) { grid-area: 2 / 1; }
+.adventure-controls button:nth-child(3) { grid-area: 2 / 2; }
+.adventure-controls button:nth-child(4) { grid-area: 2 / 3; }
+.adventure-host.in-battle .adventure-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.adventure-battle {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 16px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.adventure-battle[hidden],
+.adventure-result[hidden] {
+  display: none;
+}
+
+.adventure-enemy-status {
+  padding: 8px 12px;
+  border: 1px solid #ffb5ab66;
+  border-radius: 999px;
+  color: #ffe4dc;
+  background: #321f32e8;
+}
+
+.adventure-battle-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(480px, 100%);
+  padding: 10px;
+  border: 1px solid #ffffff25;
+  border-radius: 18px;
+  background: #111522e8;
+  backdrop-filter: blur(12px);
+}
+
+.adventure-battle-actions button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+.adventure-battle-actions small {
+  color: #c4b8dd;
+  font-size: 9px;
+}
+
+.adventure-result {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 13px;
+  padding: 24px;
+  color: #f7f1df;
+  background: #111522c9;
+  text-align: center;
+  backdrop-filter: blur(5px);
+}
+
+.adventure-result strong {
+  font: 600 27px "Space Grotesk", sans-serif;
+}
+
+.adventure-result button {
+  min-width: 190px;
+  padding: 0 16px;
+  background: #574878;
+}
+
+@media (max-width: 600px) {
+  .adventure-host {
+    height: min(70vh, 570px);
+    min-height: 390px;
+  }
+
+  .adventure-hud {
+    inset: 11px 10px auto;
+    flex-direction: column;
+  }
+
+  .adventure-vitals {
+    align-self: stretch;
+    justify-content: space-between;
+    padding: 8px 9px;
+  }
+
+  .adventure-bar {
+    flex: 1;
+    max-width: 120px;
+  }
+
+  .adventure-notice {
+    top: 97px;
+    width: calc(100% - 24px);
+    max-width: none;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+
+  .adventure-controls {
+    left: 10px;
+    grid-template: repeat(2, 48px) / repeat(3, 48px);
+    gap: 4px;
+  }
+
+  .adventure-controls button {
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 12px;
+  }
+
+  .adventure-battle {
+    right: 9px;
+    left: 9px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .adventure-battle-actions {
+    gap: 5px;
+    padding: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adventure-bar i,
+  .adventure-controls {
+    transition: none;
   }
 }

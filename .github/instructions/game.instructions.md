@@ -7,3 +7,5 @@ applyTo: "src/**/*.ts,tests/**/*.ts"
 - Any gameplay or economy change must add or update focused tests in `tests/`.
 - Validate gameplay changes with `npm test` and `npm run build`; preserve save compatibility and browser playability.
 - Do not add paid currency, real-money purchases, external account requirements, or randomized tests.
+- Keep games usable with touch on narrow screens, and respect reduced-motion preferences.
+- Bundle permissively licensed art locally and retain its attribution; gameplay must not depend on third-party asset servers.

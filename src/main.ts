@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { heroIcons, modeIcons } from "./game/assets";
 import { ArcadeScene } from "./game/ArcadeScene";
 import { HEROES, PULL_COST, heroById, newSave, pullHero, recordScore, type HeroId, type ModeId, type SaveData } from "./game/gameLogic";
 import "./style.css";
@@ -7,9 +8,9 @@ const STORAGE_KEY = "petite-comete-save-v1";
 const ui = document.querySelector<HTMLElement>("#app-ui")!;
 const gameHost = document.querySelector<HTMLElement>("#game-host")!;
 const modes: { id: ModeId; name: string; description: string; controls: string }[] = [
-  { id: "runner", name: "Comete express", description: "Saute les obstacles dans cette course sans fin.", controls: "Espace ou clic pour sauter" },
-  { id: "catcher", name: "Pluie d'etoiles", description: "Attrape les etoiles et esquive les cailloux.", controls: "Fleches ou A / D, souris ou tactile" },
-  { id: "memory", name: "Memoire cosmique", description: "Retrouve les paires avant la fin du chrono.", controls: "Clique sur deux cartes pour les retourner" },
+  { id: "runner", name: "Comete express", description: "Saute les obstacles dans cette course sans fin.", controls: "Espace ou touche l'ecran pour sauter" },
+  { id: "catcher", name: "Pluie d'etoiles", description: "Attrape les etoiles et esquive les cailloux.", controls: "Fleches, A / D ou glisse ton doigt pour bouger" },
+  { id: "memory", name: "Memoire cosmique", description: "Retrouve les paires avant la fin du chrono.", controls: "Touche deux cartes pour les retourner" },
 ];
 
 function loadSave(): SaveData {
@@ -76,21 +77,23 @@ function renderLobby() {
     <section class="section collection" id="collection">
       <div class="section-heading"><div><p class="eyebrow">TON PETIT COMPAGNON</p><h2>Equipe</h2></div><span class="pill">${save.owned.length} / ${HEROES.length} heros</span></div>
       <div class="featured-hero">
-        <div class="hero-avatar" style="--hero-color:${selected.color}"><span>${selected.name === "Luna" ? "☾" : selected.name === "Pip" ? "兔" : selected.name === "Moss" ? "❀" : selected.name === "Bulle" ? "♬" : "✦"}</span><i></i></div>
+        <div class="hero-avatar" style="--hero-color:${selected.color};--hero-icon:url('${heroIcons[selected.id]}')"><span class="hero-avatar-art" aria-hidden="true"></span><i></i><b>✦</b></div>
         <div class="hero-info"><span class="eyebrow">HERO SELECTIONNE</span><h3>${selected.name}</h3><p>${selected.title}</p><small>${selected.perk}</small></div>
         <label class="select-label" for="hero-select">Changer de heros</label>
         <select id="hero-select" aria-label="Choisir un heros">${save.owned.map((id) => `<option value="${id}" ${id === save.selected ? "selected" : ""}>${heroById(id).name}</option>`).join("")}</select>
       </div>
       <div class="summon-card"><div class="summon-copy"><span class="eyebrow">PORTAIL DES ETOILES</span><h3>Un nouvel ami ?</h3><p>Chaque invocation revele un heros. Les doublons rapportent 40 etoiles. 10 tirages sans nouveaute garantissent un heros inedit.</p><span class="rate-note">5 heros a decouvrir · garantie tous les 10 echecs</span></div>
         <button class="summon-button" data-action="summon" ${save.stars < PULL_COST ? "disabled" : ""}><span class="summon-spark">✦</span><strong>Invoquer</strong><small>✧ ${PULL_COST} etoiles</small></button></div>
-      <div id="roster" class="roster">${HEROES.map((hero) => `<div class="roster-chip ${save.owned.includes(hero.id) ? "unlocked" : ""}" style="--hero-color:${hero.color}"><span>${save.owned.includes(hero.id) ? hero.name[0] : "?"}</span><small>${save.owned.includes(hero.id) ? hero.name : "???"}</small></div>`).join("")}</div>
+      <div id="roster" class="roster">${HEROES.map((hero) => `<div class="roster-chip ${save.owned.includes(hero.id) ? "unlocked" : ""}" style="--hero-color:${hero.color};--hero-icon:url('${heroIcons[hero.id]}')"><span>${save.owned.includes(hero.id) ? '<i class="roster-icon" aria-hidden="true"></i>' : "?"}</span><small>${save.owned.includes(hero.id) ? hero.name : "???"}</small></div>`).join("")}</div>
     </section>
     <section class="section arcade" id="arcade">
       <div class="section-heading"><div><p class="eyebrow">TROIS FACONS DE JOUER</p><h2>Choisis ton aventure</h2></div><span class="section-aside">Meilleurs scores sauvegardes</span></div>
-      <div class="mode-grid">${modes.map((mode, index) => `<article class="mode-card mode-${mode.id}"><div class="mode-art art-${mode.id}" aria-hidden="true">${mode.id === "runner" ? "<span>☾</span><i>✦</i><b>▰</b>" : mode.id === "catcher" ? "<span>✦</span><i>◆</i><b>✧</b>" : "<span>☼</span><i>✿</i><b>✦</b>"}</div><div class="mode-body"><span class="mode-index">0${index + 1} / MINI-JEU</span><h3>${mode.name}</h3><p>${mode.description}</p><div class="mode-footer"><span>Record <strong>${save.best[mode.id]}</strong></span><button data-mode="${mode.id}" class="play-button">Jouer <span>↗</span></button></div></div></article>`).join("")}</div>
+      <div class="mode-grid">${modes.map((mode, index) => `<article class="mode-card mode-${mode.id}"><div class="mode-art art-${mode.id}" aria-hidden="true"><span class="mode-art-icon" style="--mode-icon:url('${modeIcons[mode.id]}')"></span><i class="art-spark art-spark-one">✦</i><i class="art-spark art-spark-two">✧</i><b class="art-planet"></b><span class="art-horizon"></span></div><div class="mode-body"><span class="mode-index">0${index + 1} / MINI-JEU</span><h3>${mode.name}</h3><p>${mode.description}</p><div class="mode-footer"><span>Record <strong>${save.best[mode.id]}</strong></span><button data-mode="${mode.id}" class="play-button">Jouer <span>↗</span></button></div></div></article>`).join("")}</div>
     </section>
     <footer><span>✦ Petite Comete</span><span>Une arcade miniature pour les grandes pauses.</span></footer>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+  ui.classList.remove("screen-arrival");
+  requestAnimationFrame(() => ui.classList.add("screen-arrival"));
 }
 
 function startMode(mode: ModeId) {
@@ -98,7 +101,7 @@ function startMode(mode: ModeId) {
   if (!details) return;
   activeMode = mode;
   ui.innerHTML = `<header class="topbar compact"><button class="back-button" data-action="back">← Retour a l'arcade</button><div class="wallet"><span class="wallet-icon">✧</span><strong id="current-stars">${save.stars}</strong><span>etoiles</span></div></header>
-    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span>✦ ${heroById(save.selected).name}</span></div></div><p class="game-tip">Termine une partie pour gagner des etoiles. Chaque tranche de 10 points rapporte 1 etoile.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+    <section class="game-screen"><div class="game-heading"><div><p class="eyebrow">MINI-JEU · ${heroById(save.selected).name.toUpperCase()}</p><h1>${details.name}</h1><p>${details.description}</p></div><span class="control-pill">${details.controls}</span></div><div class="canvas-frame"><div class="canvas-top"><span><i></i> ARCADE EN COURS</span><span class="canvas-hero"><img src="${heroIcons[save.selected]}" alt=""> ${heroById(save.selected).name}</span></div></div><p class="game-tip">Termine une partie pour gagner des etoiles. Chaque tranche de 10 points rapporte 1 etoile.</p></section><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
   gameHost.hidden = false;
   document.querySelector(".canvas-frame")?.append(gameHost);
   gameScene.begin(mode, save.selected);
@@ -108,6 +111,7 @@ ui.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
   const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
   if (action === "back") {
+    gameScene.leave();
     renderLobby();
     document.querySelector("#arcade")?.scrollIntoView({ behavior: "smooth" });
   }

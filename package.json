@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "bootstrap-icons": "^1.13.2",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

@@ -12,9 +12,12 @@ Chaque push sur `main` relance les tests et publie le jeu. [Suivre les déploiem
 
 ## Mini-jeux
 
-- **Comète express** — saute les obstacles avec Espace ou un clic.
-- **Pluie d'étoiles** — attrape les étoiles et évite les rochers avec les flèches, A/D, la souris ou l'écran tactile.
-- **Mémoire cosmique** — retrouve les paires avant la fin du chrono.
+- **Comète express** — saute les obstacles avec Espace, un clic ou une touche de l'écran.
+- **Pluie d'étoiles** — attrape les étoiles et évite les rochers avec les flèches, A/D ou en glissant le doigt.
+- **Mémoire cosmique** — retrouve les paires avant la fin du chrono; les cartes sont tactiles.
+
+Les contrôles tactiles sont adaptés aux petits écrans. Les transitions respectent le réglage de réduction des animations de l'appareil.
+Les icônes proviennent de [Bootstrap Icons](https://icons.getbootstrap.com/) (licence MIT), incluses localement dans le build; voir [ASSET-LICENSES.md](./ASSET-LICENSES.md).
 
 ## Développement
 
